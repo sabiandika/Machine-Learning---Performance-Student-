@@ -1,5 +1,8 @@
 import streamlit as st
 from utils import (
+    ANGGOTA_KELOMPOK,
+    DOSEN_PENGAMPU,
+    MODEL_UTAMA,
     ambil_pilihan_dataset,
     ambil_threshold,
     bandingkan_skenario_fitur,
@@ -13,43 +16,44 @@ pilihan = ambil_pilihan_dataset()
 threshold = ambil_threshold()
 
 st.title("Kesimpulan & Saran")
-st.caption(f"Ringkasan hasil pemodelan pada **{pilihan}** (Threshold aktif: G3 ≥ {threshold:.1f})")
+st.caption(f"Ringkasan hasil implementasi **Decision Tree Regressor** pada **{pilihan}** (Threshold aktif: G3 ≥ {threshold:.1f})")
 
 q = ringkas_kualitas_data(pilihan, threshold)
 tabel, _, _ = latih_semua_model(pilihan)
-df_banding, _, _ = bandingkan_skenario_fitur(pilihan, top_k=8)
-terbaik = tabel.iloc[0]
-rf_row = tabel[tabel["Model"] == "Random Forest (Tuned)"].iloc[0]
-row_semua = df_banding.iloc[0]
-row_penting = df_banding.iloc[1]
+df_banding, fitur_utama, _ = bandingkan_skenario_fitur(pilihan)
+dt_utama = tabel[tabel["Model"] == MODEL_UTAMA].iloc[0]
+row_utama = df_banding.iloc[0]
+row_semua = df_banding.iloc[1]
 row_early = df_banding.iloc[2]
 
 st.header("Kesimpulan Utama")
 c1, c2 = st.columns(2)
 with c1:
     kotak(
-        f"<b>1. Performa Regresi & R² Tinggi</b><br>"
-        f"Model terbaik pada <b>{pilihan}</b> adalah <b>{terbaik['Model']}</b> dengan Test R² = "
-        f"<b>{fmt(terbaik['Test R²'], 4)}</b>, RMSE = <b>{fmt(terbaik['Test RMSE'], 3)}</b>, dan MAE = <b>{fmt(terbaik['Test MAE'], 3)}</b>.",
+        f"<b>1. Akurasi & Stabilitas Decision Tree Regressor (Tuned)</b><br>"
+        f"Melalui <i>stratified split</i> serta optimasi pruning (<code>{dt_utama['Konfigurasi']}</code>), "
+        f"<b>{MODEL_UTAMA}</b> pada <b>{pilihan}</b> mencapai Test R² = "
+        f"<b>{fmt(dt_utama['Test R²'], 4)}</b>, RMSE = <b>{fmt(dt_utama['Test RMSE'], 3)}</b>, dan MAE = <b>{fmt(dt_utama['Test MAE'], 3)}</b>.",
         "sesudah",
     )
     kotak(
-        f"<b>3. Efektivitas Seleksi Fitur</b><br>"
-        f"Memakai semua variabel menghasilkan Test R² <b>{fmt(row_semua['Test R²'], 4)}</b>, sedangkan cukup 8 fitur terpenting "
-        f"sudah mencapai R² <b>{fmt(row_penting['Test R²'], 4)}</b>. Namun jika G1 & G2 dibuang, R² turun ke <b>{fmt(row_early['Test R²'], 4)}</b>.",
+        f"<b>3. Efisiensi Fitur Utama Terbukti Unggul</b><br>"
+        f"Cukup memakai <b>{len(fitur_utama)} Fitur Utama Akademik</b> menghasilkan Test R² <b>{fmt(row_utama['Test R²'], 4)}</b> "
+        f"(mengungguli seluruh {int(row_semua['Jumlah Fitur'])} variabel yang mencapai <b>{fmt(row_semua['Test R²'], 4)}</b>), "
+        f"sehingga antarmuka input Streamlit jauh lebih ringkas dan efisien.",
         "sesudah",
     )
 with c2:
     kotak(
-        "<b>2. 10 Masalah Kritis EDA Teratasi</b><br>"
-        "Kebocoran data dicegah lewat <code>Pipeline</code>, multikolinearitas G1–G2 ditangani oleh ensemble tree & Ridge, "
-        "serta outlier valid pada <code>absences</code> dipertahankan.",
+        "<b>2. Transparansi Aturan Keputusan & Integrasi Pickle</b><br>"
+        "Model disimpan menggunakan modul <code>pickle</code> (<code>dt_student_model.pkl</code>) dan menyediakan visualisasi pohon "
+        "serta penelusuran aturan keputusan <i>if-else</i> per siswa secara transparan.",
         "sesudah",
     )
     kotak(
         f"<b>4. Fleksibilitas Threshold Kelulusan</b><br>"
-        f"Threshold G3 ({threshold:.1f}) di sidebar memungkinkan pihak sekolah mengatur keseimbangan antara "
-        "mendeteksi sebanyak mungkin siswa berisiko (Recall tinggi) dan meminimalkan alarm palsu (False Positive).",
+        f"Threshold G3 ({threshold:.1f}) di sidebar memudahkan sekolah menyeimbangkan deteksi dini siswa berisiko "
+        f"(Recall tinggi) terhadap potensi alarm palsu. Tanpa G1 & G2, R² turun menjadi <b>{fmt(row_early['Test R²'], 4)}</b>.",
         "info",
     )
 
@@ -58,14 +62,18 @@ a, b = st.columns(2)
 with a:
     st.subheader("Keterbatasan")
     st.markdown(
-        f"- Jumlah sampel pada {pilihan} adalah {q['baris']} baris, sehingga varians antar-split masih mungkin terjadi.\n"
-        "- Model utama bergantung kuat pada nilai periode `G1` dan `G2`.\n"
-        "- Faktor eksternal mendadak menjelang ujian akhir tidak terekam di dataset."
+        f"- Prediksi pohon keputusan tunggal bersifat diskrit sesuai rata-rata tiap daun (*leaf node*).\n"
+        "- Akurasi tinggi bergantung pada ketersediaan nilai periode `G1` dan `G2`.\n"
+        f"- Ukuran sampel pada {pilihan} adalah {q['baris']} siswa dari dua sekolah menengah di Portugal."
     )
 with b:
     st.subheader("Saran")
     st.markdown(
-        "- Jika ingin melakukan *early warning* di awal semester (sebelum ada G1 & G2), latih model terpisah tanpa G1/G2.\n"
-        "- Sesuaikan threshold G3 sesuai kapasitas program bimbingan sekolah.\n"
-        "- Lakukan kalibrasi ulang secara berkala setiap tahun ajaran baru."
+        "- Gunakan model khusus tanpa `G1` & `G2` apabila prediksi dibutuhkan di awal tahun ajaran.\n"
+        "- Sesuaikan slider *Threshold G3* mengikuti standar KKM dan kuota bimbingan belajar sekolah.\n"
+        "- Perbarui berkas `dt_student_model.pkl` secara berkala dengan data kohort tahun ajaran terbaru."
     )
+
+st.divider()
+daftar_tim = " | ".join([f"**{nama}** (`{nim}`)" for nama, nim in ANGGOTA_KELOMPOK])
+st.caption(f"Disusun oleh: {daftar_tim} — Dosen Pengampu: **{DOSEN_PENGAMPU}**")

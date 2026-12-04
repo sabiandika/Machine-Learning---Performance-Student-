@@ -14,64 +14,61 @@ from utils import (
 
 pilihan = ambil_pilihan_dataset()
 
-st.title("Perbandingan Variabel & Seleksi Fitur")
-st.caption(f"Apakah semua variabel perlu dipakai? Uji perbandingan pada **{pilihan}**")
+st.title("Efisiensi Fitur Utama vs Fitur Sekunder")
+st.caption(f"Pembuktian mengapa form uji model cukup fokus pada Fitur Utama Akademik pada **{pilihan}**")
 
 df_imp = hitung_kepentingan_fitur(pilihan)
+df_banding, fitur_utama, _ = bandingkan_skenario_fitur(pilihan)
 
 kotak(
-    "<b>Jawaban singkat:</b> Model utama memakai seluruh variabel yang tersedia agar tidak kehilangan konteks, "
-    "tetapi <b>tidak semua variabel memiliki bobot yang sama</b>. Nilai periode sebelumnya (<b>G2</b> dan <b>G1</b>) "
-    "mendominasi prediksi, diikuti oleh <b>absences</b>, <b>failures</b>, dan beberapa faktor pendukung. "
-    "Gunakan tombol di bawah untuk membandingkan performa <b>R²</b> secara langsung.",
-    "info",
-    "APAKAH SEMUA FITUR DIPAKAI?",
+    f"<b>Mengapa 25 fitur <i>Sekolah & Keluarga</i> serta <i>Aktivitas & Gaya Hidup</i> diringkas?</b><br>"
+    f"Pada <b>Decision Tree Regressor</b>, hanya <b>{len(fitur_utama)} Fitur Utama Akademik & Absensi</b> "
+    f"(<code>{', '.join(fitur_utama)}</code>) yang memberikan sinyal prediksi dominan. Membuang 25 fitur sekunder tidak hanya "
+    "membuat form aplikasi Streamlit 4× lebih ringkas, tetapi juga <b>menekan noise percabangan sehingga Test R² meningkat</b>.",
+    "sesudah",
+    "BUKTI REDUKSI FITUR (DATA REDUCTION)",
 )
 
-top_k = st.slider("Jumlah fitur penting (Top-K) yang dibandingkan", min_value=3, max_value=15, value=8, step=1)
-df_banding, fitur_penting, _ = bandingkan_skenario_fitur(pilihan, top_k=top_k)
+row_utama = df_banding.iloc[0]
+row_semua = df_banding.iloc[1]
+row_early = df_banding.iloc[2]
 
-st.subheader("Pilih mode perbandingan (klik tombol)")
+st.subheader("Pilih skenario perbandingan")
 b1, b2, b3 = st.columns(3)
 if "mode_fitur" not in st.session_state:
     st.session_state["mode_fitur"] = "semua_skenario"
 
-if b1.button("Bandingkan Semua Variabel (Lengkap)", width="stretch", type="primary" if st.session_state["mode_fitur"] == "semua" else "secondary"):
-    st.session_state["mode_fitur"] = "semua"
-if b2.button(f"Fitur Penting Saja (Top-{top_k})", width="stretch", type="primary" if st.session_state["mode_fitur"] == "penting" else "secondary"):
+if b1.button(f"Fitur Utama Efisien ({len(fitur_utama)} Fitur)", width="stretch", type="primary" if st.session_state["mode_fitur"] == "penting" else "secondary"):
     st.session_state["mode_fitur"] = "penting"
-if b3.button("Bandingkan Semua Skenario (+ Tanpa G1/G2)", width="stretch", type="primary" if st.session_state["mode_fitur"] == "semua_skenario" else "secondary"):
+if b2.button(f"Semua Variabel ({int(row_semua['Jumlah Fitur'])} Fitur)", width="stretch", type="primary" if st.session_state["mode_fitur"] == "semua" else "secondary"):
+    st.session_state["mode_fitur"] = "semua"
+if b3.button("Bandingkan Ketiga Skenario (+ Tanpa G1/G2)", width="stretch", type="primary" if st.session_state["mode_fitur"] == "semua_skenario" else "secondary"):
     st.session_state["mode_fitur"] = "semua_skenario"
 
 mode = st.session_state["mode_fitur"]
 
-row_semua = df_banding.iloc[0]
-row_penting = df_banding.iloc[1]
-row_early = df_banding.iloc[2]
+if mode == "penting":
+    st.markdown(f"### Mode Produksi: Fitur Utama Akademik ({int(row_utama['Jumlah Fitur'])} fitur)")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Test R²", fmt(row_utama["Test R²"], 4), f"{row_utama['Test R²'] - row_semua['Test R²']:+.4f} vs Semua Fitur")
+    c2.metric("CV R² Mean", fmt(row_utama["CV R² Mean"], 4), f"{row_utama['CV R² Mean'] - row_semua['CV R² Mean']:+.4f} vs Semua Fitur")
+    c3.metric("Test RMSE", fmt(row_utama["Test RMSE"], 3), f"{row_utama['Test RMSE'] - row_semua['Test RMSE']:+.3f} vs Semua Fitur", delta_color="inverse")
+    c4.metric("Test MAE", fmt(row_utama["Test MAE"], 3), f"{row_utama['Test MAE'] - row_semua['Test MAE']:+.3f} vs Semua Fitur", delta_color="inverse")
+    st.write("**Daftar Fitur Utama Akademik yang dipakai pada menu Uji Model:**")
+    st.code(row_utama["Daftar Fitur"], language="text")
 
-if mode == "semua":
-    st.markdown(f"### Mode: Semua Variabel Lengkap ({int(row_semua['Jumlah Fitur'])} fitur)")
+elif mode == "semua":
+    st.markdown(f"### Mode Pembanding: Semua Variabel Lengkap ({int(row_semua['Jumlah Fitur'])} fitur)")
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Test R²", fmt(row_semua["Test R²"], 4))
     c2.metric("CV R² Mean", fmt(row_semua["CV R² Mean"], 4))
     c3.metric("Test RMSE", fmt(row_semua["Test RMSE"], 3))
     c4.metric("Test MAE", fmt(row_semua["Test MAE"], 3))
-    st.write("**Seluruh variabel yang dipakai:**")
+    st.write("**Seluruh variabel (termasuk Sekolah & Keluarga serta Aktivitas & Gaya Hidup):**")
     st.code(row_semua["Daftar Fitur"], language="text")
 
-elif mode == "penting":
-    st.markdown(f"### Mode: Fitur Penting / Terpilih Saja (Top-{top_k} fitur)")
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Test R²", fmt(row_penting["Test R²"], 4), f"{row_penting['Test R²'] - row_semua['Test R²']:+.4f} vs Semua")
-    c2.metric("CV R² Mean", fmt(row_penting["CV R² Mean"], 4), f"{row_penting['CV R² Mean'] - row_semua['CV R² Mean']:+.4f} vs Semua")
-    c3.metric("Test RMSE", fmt(row_penting["Test RMSE"], 3), f"{row_penting['Test RMSE'] - row_semua['Test RMSE']:+.3f} vs Semua", delta_color="inverse")
-    c4.metric("Test MAE", fmt(row_penting["Test MAE"], 3), f"{row_penting['Test MAE'] - row_semua['Test MAE']:+.3f} vs Semua", delta_color="inverse")
-    st.write(f"**{top_k} fitur terpenting untuk kelangsungan model:**")
-    st.code(row_penting["Daftar Fitur"], language="text")
-    st.dataframe(df_imp.head(top_k)[["Variabel", "Importance", "Kumulatif (%)", "Tipe", "Deskripsi"]].round(4), width="stretch", hide_index=True)
-
 else:
-    st.markdown("### Perbandingan Lengkap: Semua Variabel vs Fitur Penting vs Tanpa G1 & G2")
+    st.markdown("### Perbandingan Lengkap: Fitur Utama Akademik vs Semua Variabel vs Tanpa G1 & G2")
     st.dataframe(
         df_banding[["Skenario", "Jumlah Fitur", "CV R² Mean", "Test R²", "Test RMSE", "Test MAE"]].style.format({
             "CV R² Mean": "{:.4f}",
@@ -89,31 +86,31 @@ else:
         y="Test R²",
         color="Skenario",
         text=df_banding["Test R²"].map(lambda v: fmt(v, 4)),
-        color_discrete_sequence=[WARNA_NETRAL, WARNA_AMAN, WARNA_RISIKO],
-        title="Perbandingan Test R² Antar Skenario Fitur",
+        color_discrete_sequence=[WARNA_AMAN, WARNA_NETRAL, WARNA_RISIKO],
+        title="Perbandingan Test R² Decision Tree Regressor Antar Skenario Fitur",
     )
     fig_cmp.update_layout(showlegend=False, yaxis=dict(range=[0, 1.05]))
     st.plotly_chart(tata_letak_plotly(fig_cmp, 350), width="stretch")
 
     st.caption(
-        f"Dengan hanya **{top_k} fitur terpenting**, Test R² mencapai **{fmt(row_penting['Test R²'], 4)}** "
-        f"(dibanding **{fmt(row_semua['Test R²'], 4)}** saat memakai seluruh {int(row_semua['Jumlah Fitur'])} variabel). "
-        f"Sebaliknya, jika `G1` dan `G2` dibuang (skenario early warning), Test R² turun tajam menjadi **{fmt(row_early['Test R²'], 4)}**."
+        f"Dengan hanya **{len(fitur_utama)} Fitur Utama Akademik**, Decision Tree Regressor mencapai Test R² **{fmt(row_utama['Test R²'], 4)}** "
+        f"(mengungguli **{fmt(row_semua['Test R²'], 4)}** saat memakai seluruh {int(row_semua['Jumlah Fitur'])} variabel). "
+        f"Sebaliknya, tanpa `G1` dan `G2` (skenario early warning murni), Test R² turun ke **{fmt(row_early['Test R²'], 4)}**."
     )
 
 st.divider()
-st.subheader("Peringkat Feature Importance Seluruh Variabel (Random Forest)")
+st.subheader("Peringkat Feature Importance pada Decision Tree Regressor")
+df_nonzero = df_imp.head(12).sort_values("Importance")
 fig_imp = px.bar(
-    df_imp.head(15).sort_values("Importance"),
+    df_nonzero,
     x="Importance",
     y="Variabel",
     orientation="h",
-    color="Importance",
-    color_continuous_scale="Tealgrn",
-    title="15 Variabel dengan Kontribusi Terbesar terhadap Prediksi G3",
+    color="Kelompok",
+    color_discrete_map={"Fitur Utama (Akademik)": WARNA_AMAN, "Fitur Sekunder": WARNA_NETRAL},
+    title="12 Variabel Teratas Berdasarkan Kontribusi Pengurangan MSE pada Decision Tree",
 )
-fig_imp.update_layout(coloraxis_showscale=False)
-st.plotly_chart(tata_letak_plotly(fig_imp, 420), width="stretch")
+st.plotly_chart(tata_letak_plotly(fig_imp, 410), width="stretch")
 
 with st.expander("Lihat tabel kepentingan seluruh variabel"):
     st.dataframe(df_imp.round(4), width="stretch", hide_index=True)

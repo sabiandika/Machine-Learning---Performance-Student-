@@ -6,6 +6,7 @@ from utils import (
     DESKRIPSI_FITUR,
     WARNA_AMAN,
     WARNA_RISIKO,
+    ambil_fitur_utama,
     ambil_pilihan_dataset,
     ambil_threshold,
     fmt,
@@ -23,14 +24,15 @@ st.caption(f"UCI Student Performance Dataset — Pilihan aktif: **{pilihan}**")
 
 df = muat_data(pilihan)
 q = ringkas_kualitas_data(pilihan, threshold)
+fitur_inti_set = set(ambil_fitur_utama(df.drop(columns=["G3"])))
 
-t1, t2, t3, t4 = st.tabs(["Latar belakang & cerita data", "Struktur fitur", "Data mentah", "Distribusi nilai G3"])
+t1, t2, t3, t4 = st.tabs(["Latar belakang & cerita data", "Struktur & prioritas fitur", "Data mentah", "Distribusi nilai G3"])
 
 with t1:
     c1, c2, c3 = st.columns(3)
     with c1:
         kotak(
-            "Dataset berasal dari pencatatan dua sekolah menengah di Portugal (Gabriel Pereira & Mousinho da Silveira) "
+            "Dataset berasal dari dua sekolah menengah di Portugal (Gabriel Pereira & Mousinho da Silveira) "
             "yang dikumpulkan oleh Cortez & Silva (2008). Dataset terdiri dari dua berkas: nilai <b>Matematika</b> "
             "(395 siswa) dan nilai <b>Bahasa Portugis</b> (649 siswa), atau 1.044 baris jika digabungkan.",
             "info",
@@ -38,28 +40,26 @@ with t1:
         )
     with c2:
         kotak(
-            "Setiap siswa direkam dalam 32 atribut (demografi keluarga, kebiasaan belajar, aktivitas sosial, "
-            "absensi, serta nilai periode <b>G1</b> dan <b>G2</b>) untuk memprediksi nilai akhir <b>G3 (0–20)</b>. "
-            "Pada data gabungan ditambahkan kolom <code>subject</code> agar konteks mata pelajaran tetap terjaga.",
+            "Setiap siswa direkam dalam atribut akademik, latar belakang keluarga, serta kebiasaan harian "
+            "untuk memprediksi nilai akhir <b>G3 (0–20)</b>. Pada data gabungan ditambahkan kolom <code>subject</code> "
+            "agar konteks mata pelajaran tetap terjaga.",
             "info",
             "MASALAH",
         )
     with c3:
         kotak(
-            "Membangun model regresi yang akurat (<b>R² tinggi, RMSE & MAE rendah</b>) untuk memprediksi G3, "
-            "sekaligus menyediakan <b>threshold kelulusan</b> agar siswa berisiko tidak lulus dapat teridentifikasi dini.",
+            "Mengimplementasikan fokus algoritma <b>Decision Tree Regressor</b> yang akurat, transparan, dan efisien "
+            "berbasis fitur utama akademik pada aplikasi web <b>Streamlit</b>.",
             "info",
             "TUJUAN",
         )
 
-    st.subheader("Apakah semua fitur dipakai oleh model?")
+    st.subheader("Pengelompokan Fitur Utama vs Fitur Sekunder")
     st.write(
-        "Secara default, seluruh fitur dalam dataset (**32 fitur** pada Matematika/Portugis tunggal, atau **33 fitur** "
-        "dengan `subject` pada data gabungan) dimasukkan ke dalam pipeline preprocessing (`ColumnTransformer`). "
-        "Namun, **tidak semua fitur memiliki kontribusi yang sama besar**—nilai `G2` dan `G1` menyumbang porsi "
-        "kepentingan terbesar, diikuti `absences`, `failures`, `age`, dan beberapa faktor latar belakang. "
-        "Anda dapat menguji perbandingan performa **Semua Variabel vs Fitur Penting Saja** pada halaman "
-        "**Perbandingan Fitur** menggunakan tombol yang tersedia."
+        f"Dari total **{q['fitur']} fitur prediktor**, model produksi kita memprioritaskan **{q['fitur_utama']} Fitur Utama Akademik & Absensi** "
+        "(`G1`, `G2`, `failures`, `absences`, `studytime`, `schoolsup`, `higher`, serta `subject` pada data gabungan). "
+        "Sebanyak 25 atribut sisanya (*Sekolah & Keluarga* serta *Aktivitas & Gaya Hidup*) tetap dianalisis pada tahap EDA, "
+        "namun diringkas pada menu pengujian model agar pengguna cukup memasukkan indikator akademik paling relevan."
     )
 
 with t2:
@@ -70,10 +70,11 @@ with t2:
     rows = []
     for col in df.columns:
         if col == "G3":
-            rows.append({"Kolom": "G3", "Tipe": "Target (Numerik)", "Deskripsi": "Nilai akhir siswa (0–20)"})
+            rows.append({"Kolom": "G3", "Peran": "Target Regresi", "Tipe": "Numerik", "Deskripsi": "Nilai akhir siswa (0–20)"})
         else:
             tipe, desc = DESKRIPSI_FITUR.get(col, ("Lainnya", "-"))
-            rows.append({"Kolom": col, "Tipe": tipe, "Deskripsi": desc})
+            peran = "Fitur Utama (Akademik)" if col in fitur_inti_set else "Fitur Sekunder"
+            rows.append({"Kolom": col, "Peran": peran, "Tipe": tipe, "Deskripsi": desc})
     st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
 
 with t3:

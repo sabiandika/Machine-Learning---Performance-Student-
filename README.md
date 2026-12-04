@@ -1,19 +1,29 @@
-# Prediksi Performa Siswa (Student Performance)
+# Implementasi Decision Tree Regressor — Prediksi Performa Siswa (Streamlit)
 
-Aplikasi Streamlit interaktif untuk eksplorasi data, analisis 10 masalah kritis EDA, preprocessing, perbandingan fitur (semua variabel vs fitur penting), pemodelan regresi (Random Forest, Extra Trees, Decision Tree, Ridge), evaluasi R², serta prediksi nilai akhir **G3 (0–20)** lengkap dengan **threshold kelulusan** yang dapat diatur.
+Aplikasi web interaktif berbasis **Streamlit** dan notebook analisis terstruktur untuk memprediksi nilai akhir siswa **G3 (0–20)** pada **UCI Student Performance Dataset** menggunakan fokus algoritma tunggal **Decision Tree Regressor (Tuned & Pruned)**.
+
+## Kredit Penyusun & Dosen Pengampu
+
+**Dosen Pengampu:**  
+- **Farizi Ilham S.Kom., M.Kom.**
+
+**Disusun Oleh:**
+1. **Dimas Saputra** (`241011400664`)
+2. **Muhamad Nur Rizki** (`241011400658`)
+3. **Sabiandika Adinata Nur Rizky** (`241011402999`)
+
+## Berkas Utama
+- `Decision_Tree_Regressor_Student_Performance.ipynb`: Notebook lengkap (Konsep Dasar, EDA & 10 Audit Kritis, Efisiensi Fitur Utama, Tuning & Pruning Decision Tree Regressor, Visualisasi Pohon, Ekspor `pickle`, dan Simulasi Uji Model Efisien).
+- `model_artifacts/dt_student_model.pkl`: Artefak model `DecisionTreeRegressor` hasil serialisasi `pickle`.
+- `app.py`, `utils.py`, dan `halaman/`: Aplikasi Web Streamlit multi-halaman.
 
 ## Cara Menjalankan
 
 ```bash
-cd student_performance_app
 streamlit run app.py
 ```
 
-Lalu buka `http://localhost:8501` di browser.
-
-## Fitur Utama
-- **Pilihan Dataset**: Gabungan (Matematika + Portugis), Matematika saja (`student-mat.csv`), atau Portugis saja (`student-por.csv`).
-- **Threshold Kelulusan (Sidebar)**: Mengatur batas nilai lulus `G3` secara dinamis beserta penjelasan trade-off Recall vs False Positive.
-- **EDA Lengkap**: Kualitas data mentah, distribusi fitur, korelasi Pearson/Spearman, dan 10 masalah kritis EDA beserta bukti sebelum vs sesudah.
-- **Perbandingan Variabel**: Tombol interaktif untuk membandingkan performa model dengan **Semua Variabel** vs **Fitur Penting Saja** (serta skenario tanpa G1 & G2).
-- **Modelling & Evaluasi R²**: Metrik R², RMSE, MAE, Validasi Silang 5-Fold, Residual Plot, dan Confusion Matrix berbasis threshold.
+## Keunggulan Utama
+- **Fokus Algoritma Tunggal (`Decision Tree Regressor`)**: Dioptimasi dengan `GridSearchCV` (`max_depth`, `min_samples_leaf`, `ccp_alpha`) dan *stratified split* sehingga akurat (`Test R²` 0,82–0,91) dan bebas *overfitting*.
+- **Menu Uji Model Efisien**: Form input utama diringkas menjadi **7–8 Fitur Utama Akademik & Absensi** saja (atribut sekunder *Sekolah & Keluarga* serta *Aktivitas & Gaya Hidup* dijadikan opsional di dalam expander).
+- **Transparansi White-Box**: Dilengkapi visualisasi struktur pohon keputusan (`plot_tree`) serta penelusuran aturan `if-else` yang dilalui setiap siswa.

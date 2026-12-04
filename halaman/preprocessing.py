@@ -4,6 +4,7 @@ import streamlit as st
 from utils import (
     WARNA_AMAN,
     WARNA_RISIKO,
+    ambil_fitur_utama,
     ambil_pilihan_dataset,
     ambil_threshold,
     bagi_data,
@@ -17,27 +18,28 @@ from utils import (
 pilihan = ambil_pilihan_dataset()
 threshold = ambil_threshold()
 
-st.title("Preprocessing Data")
-st.caption(f"Pembersihan, pembagian data 80/20 stratified, dan `ColumnTransformer` pada **{pilihan}**")
+st.title("Preprocessing & Reduksi Fitur (Data Reduction)")
+st.caption(f"Pembersihan, reduksi ke Fitur Utama Akademik, split 80/20 stratified, dan `ColumnTransformer` pada **{pilihan}**")
 
 X, y = siapkan_xy(pilihan)
 X_train, X_test, y_train, y_test = bagi_data(pilihan)
+fitur_utama = ambil_fitur_utama(X_train)
 
 a, b, c, d = st.columns(4)
 a.metric("Data latih (80%)", len(X_train))
 b.metric("Data uji (20%)", len(X_test))
-c.metric("Fitur sebelum encoding", X_train.shape[1])
+c.metric("Fitur Utama Efisien", f"{len(fitur_utama)} kolom", f"dari {X_train.shape[1]} kolom awal")
 
-prep = buat_preprocessor(X_train, scale_numeric=False)
-X_tr_enc = prep.fit_transform(X_train)
-d.metric("Fitur setelah OneHotEncoder", X_tr_enc.shape[1])
+prep = buat_preprocessor(X_train[fitur_utama], scale_numeric=False)
+X_tr_enc = prep.fit_transform(X_train[fitur_utama])
+d.metric("Dimensi setelah OneHotEncoder", f"{X_tr_enc.shape[1]} kolom")
 
-st.subheader("Alur Pipeline Preprocessing")
+st.subheader("Alur Pipeline Preprocessing Decision Tree Regressor")
 langkah = [
-    ("1. Pemisahan Target", "Kolom `G3` (0–20) dipisahkan sebagai target regresi; fitur lainnya menjadi prediktor `X`."),
-    ("2. Stratified Split 80/20", "Pembagian train/test distratifikasi berdasarkan kelompok nilai (`low`: 0–9, `medium`: 10–14, `high`: 15–20) agar proporsi seimbang."),
-    ("3. Imputasi Aman", "Fitur numerik diimputasi dengan median; fitur kategorikal dengan modus (`most_frequent`) hanya di-fit pada train set."),
-    ("4. OneHotEncoder", "`OneHotEncoder(handle_unknown='ignore')` mengubah fitur kategorikal menjadi biner tanpa error jika ada kategori baru."),
+    ("1. Data Reduction", f"Memfokuskan prediktor ke {len(fitur_utama)} Fitur Utama Akademik & Absensi agar model ringkas dan bebas noise."),
+    ("2. Stratified Split 80/20", "Pembagian train/test distratifikasi berdasarkan kelompok nilai (`low`: 0–9, `medium`: 10–14, `high`: 15–20)."),
+    ("3. Imputasi Tanpa Leakage", "Fitur numerik diimputasi dengan median; fitur kategorikal dengan modus hanya di-fit pada train set."),
+    ("4. OneHotEncoder Tanpa Scaling", "`DecisionTreeRegressor` tidak membutuhkan normalisasi skala; kategori diubah biner dengan `handle_unknown='ignore'`."),
 ]
 cols = st.columns(4)
 for col, (judul, isi) in zip(cols, langkah):
@@ -47,12 +49,11 @@ for col, (judul, isi) in zip(cols, langkah):
             st.caption(isi)
 
 kotak(
-    "<b>Mengapa outlier `absences` tidak dihapus?</b><br>"
-    "Siswa dengan ketidakhadiran tinggi adalah kasus nyata di lapangan, bukan kesalahan ketik. "
-    "Model berbasis pohon (Random Forest & Extra Trees) secara alami tahan terhadap outlier tersebut. "
-    "Selain itu, hasil prediksi model di-clip ke rentang valid <b>0–20</b>.",
+    "<b>Mengapa outlier `absences` dipertahankan & tidak perlu StandardScaler?</b><br>"
+    "Siswa dengan ketidakhadiran tinggi adalah observasi nyata di sekolah. "
+    "Algoritma <b>Decision Tree Regressor</b> membelah data berdasarkan urutan ambang nilai (<i>threshold</i>), sehingga kebal terhadap perbedaan satuan skala maupun nilai ekstrem.",
     "info",
-    "KEBIJAKAN OUTLIER & DOMAIN",
+    "KEUNGGULAN PREPROCESSING DECISION TREE",
 )
 
 st.subheader("Verifikasi proporsi Train vs Test berdasarkan Threshold")
