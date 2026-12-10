@@ -311,8 +311,8 @@ def latih_semua_model(pilihan=PILIHAN_DATASET[0]):
         "model__ccp_alpha": [0.0, 0.01, 0.02, 0.05],
     }
 
-    if artefak is not None and ds_key in artefak.get("datasets", {}):
-        b = artefak["datasets"][ds_key]
+    b = artefak.get("datasets", {}).get(ds_key) if artefak is not None else None
+    if isinstance(b, dict) and "core_pipeline" in b and "all_pipeline" in b:
         pipe_core = b["core_pipeline"]
         pipe_all = b["all_pipeline"]
     else:
